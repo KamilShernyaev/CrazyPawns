@@ -9,17 +9,19 @@ namespace Core.View.Factory
     {
         private readonly TView _prefab;
         private readonly Transform _parent;
+        private readonly CrazyPawnSettings _settings;
 
-        public ViewFactory(TView prefab, Transform parent = null)
+        public ViewFactory(TView prefab, Transform parent = null, CrazyPawnSettings settings = null)
         {
             _prefab = prefab;
             _parent = parent;
+            _settings = settings;
         }
 
-        public TView Create(TModel model, CrazyPawnSettings settings)
+        public TView Create(TModel model, CrazyPawnSettings settings = null)
         {
             var instance = Object.Instantiate(_prefab.gameObject, _parent).GetComponent<TView>();
-            instance.InitializeSettings(settings);
+            instance.InitializeSettings(settings ?? _settings);
             instance.SetModel(model);
             return instance;
         }

@@ -18,7 +18,7 @@ namespace Features.Input
         private IInputHandler _activeHandler;
         private float _pointerDownTime;
         private bool _isHolding;
-        private const float HoldThreshold = 0.02f;
+        private const float HoldThreshold = 0.1f;
 
         [Inject]
         public InputController(UnityEngine.Camera mainCamera, ConnectionController connectionController,

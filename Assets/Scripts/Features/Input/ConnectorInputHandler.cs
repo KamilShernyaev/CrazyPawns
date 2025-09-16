@@ -38,6 +38,10 @@ public class ConnectorInputHandler : IInputHandler
         {
             _connectionController.OnConnectorClicked(connector);
         }
+        else
+        {
+            _connectionController.OnPointerDown(null);
+        }
     }
 
     public void OnPointerDrag(Vector3 screenPosition)
@@ -73,7 +77,6 @@ public class ConnectorInputHandler : IInputHandler
     {
         _isDragging = false;
         _startConnector = null;
-        _connectionController.OnPointerDown(null);
     }
 
     private Vector3 GetMouseWorldPosition(Vector3 screenPosition)

@@ -41,7 +41,7 @@ namespace Core
             RegisterFactoriesAndPools(builder);
             RegisterControllers(builder);
             RegisterInput(builder);
-            RegisterBuildCallback(builder);
+            RegisterBoardInitializer(builder);
         }
 
         private void RegisterSettings(IContainerBuilder builder)
@@ -52,7 +52,7 @@ namespace Core
 
         private void RegisterFactoriesAndPools(IContainerBuilder builder)
         {
-            builder.RegisterInstance(new ViewFactory<PawnView, PawnModel>(pawnViewPrefab, pawnsParent))
+            builder.RegisterInstance(new ViewFactory<PawnView, PawnModel>(pawnViewPrefab, pawnsParent, settings))
                 .As<IViewFactory<PawnView, PawnModel>>();
 
             builder.Register<ViewPool<PawnView, PawnModel>>(Lifetime.Singleton)
@@ -61,8 +61,7 @@ namespace Core
                 .WithParameter(settings)
                 .WithParameter(settings.InitialPawnCount);
 
-            builder.RegisterInstance(
-                    new ViewFactory<ConnectionView, ConnectionModel>(connectionViewPrefab, connectionsParent))
+            builder.RegisterInstance(new ViewFactory<ConnectionView, ConnectionModel>(connectionViewPrefab, connectionsParent, settings))
                 .As<IViewFactory<ConnectionView, ConnectionModel>>();
 
             builder.Register<ViewPool<ConnectionView, ConnectionModel>>(Lifetime.Singleton)
@@ -101,65 +100,21 @@ namespace Core
                 .WithParameter(container => container.Resolve<CameraController>());
         }
 
-        private void RegisterBuildCallback(IContainerBuilder builder)
+        private void RegisterBoardInitializer(IContainerBuilder builder)
         {
-            builder.RegisterBuildCallback(InitializeBoard);
-        }
-        
-        private void InitializeBoard(IObjectResolver container)
-        {
-            var boardInstance = Instantiate(boardView.gameObject).GetComponent<BoardView>();
-            boardInstance.Initialize(settings);
+            builder.Register<BoardInitializer>(Lifetime.Singleton)
+                .WithParameter(boardView)
+                .WithParameter(pawnsParent)
+                .WithParameter(settings)
+                .WithParameter(container => container.Resolve<ViewPool<PawnView, PawnModel>>())
+                .WithParameter(container => container.Resolve<ConnectionController>())
+                .WithParameter(container => container.Resolve<BoardModel>());
 
-            var boardModel = container.Resolve<BoardModel>();
-            var connectionController = container.Resolve<ConnectionController>();
-            var pawnPool = container.Resolve<ViewPool<PawnView, PawnModel>>();
-
-            _allPawns.Clear();
-
-            for (var i = 0; i < settings.InitialPawnCount; i++)
+            builder.RegisterBuildCallback(container =>
             {
-                var position = GenerateRandomPositionInCircle(settings.InitialZoneRadius);
-
-                var pawnModel = new PawnModel
-                {
-                    Position = position
-                };
-
-                var pawnView = pawnPool.Get(pawnModel);
-
-                var pawnController = pawnView.GetComponent<PawnController>();
-                if (pawnController != null)
-                {
-                    pawnController.Initialize(pawnModel, boardModel, connectionController);
-                    pawnController.SetPool(pawnPool);
-                }
-
-                var connectorViews = pawnView.GetComponentsInChildren<ConnectorView>();
-                foreach (var connectorView in connectorViews)
-                {
-                    var connectorModel = new ConnectorModel(pawnView.transform,
-                        connectorView.transform.localPosition, pawnModel);
-                    connectorView.SetModel(connectorModel);
-                    connectorView.InitializeSettings(settings);
-                }
-
-                _allPawns.Add(pawnView);
-            }
-
-            var allConnectors = new List<ConnectorView>();
-            foreach (var pawnView in _allPawns)
-            {
-                allConnectors.AddRange(pawnView.GetComponentsInChildren<ConnectorView>());
-            }
-
-            connectionController.Initialize(allConnectors);
-        }
-        
-        private Vector3 GenerateRandomPositionInCircle(float radius)
-        {
-            var randomPos = Random.insideUnitCircle * radius;
-            return new Vector3(randomPos.x, 0f, randomPos.y);
+                var initializer = container.Resolve<BoardInitializer>();
+                initializer.Initialize();
+            });
         }
     }
 }
