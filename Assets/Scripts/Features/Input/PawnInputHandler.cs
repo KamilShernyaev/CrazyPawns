@@ -1,7 +1,6 @@
 using Features.Input.Features.Input;
 using Features.Pawn;
 using UnityEngine;
-using Camera = UnityEngine.Camera;
 
 namespace Features.Input
 {

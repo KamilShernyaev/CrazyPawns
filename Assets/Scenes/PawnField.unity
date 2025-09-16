@@ -398,12 +398,7 @@ MonoBehaviour:
   mainCamera: {fileID: 4796405414607977317}
   settings: {fileID: 11400000, guid: c3b00c709b1f94f22a212add39c80449, type: 2}
   cameraSettings: {fileID: 11400000, guid: 7722e28920dc98a45b552680f24c5d0c, type: 2}
-  connectorLayerMask:
-    serializedVersion: 2
-    m_Bits: 128
-  pawnLayerMask:
-    serializedVersion: 2
-    m_Bits: 64
+  inputSettings: {fileID: 11400000, guid: 8165104fb73b5784fb70a4d098bf40dc, type: 2}
 --- !u!1001 &4796405414607977316
 PrefabInstance:
   m_ObjectHideFlags: 0

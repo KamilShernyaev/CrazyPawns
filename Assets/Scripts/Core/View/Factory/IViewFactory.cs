@@ -2,10 +2,8 @@ using Core.Configs;
 
 namespace Core.View.Factory
 {
-    public interface IViewFactory<TView, TModel>
-        where TView : BaseView<TModel>
-        where TModel : class
+    public interface IViewFactory<out TView> where TView : BaseView
     {
-        TView Create(TModel model, CrazyPawnSettings settings = null);
+        TView Create(CrazyPawnSettings settings = null);
     }
 }

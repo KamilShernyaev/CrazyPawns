@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Core.View.Pool;
 using Features.Connector;
 using Features.Pawn;
+using R3;
 using UnityEngine;
 
 namespace Features.Connection
@@ -21,21 +24,31 @@ namespace Features.Connection
         private readonly ConnectionView _tempConnectionLine;
         private readonly HashSet<ConnectorPair> _existingConnections = new();
         private readonly Dictionary<ConnectionModel, ConnectionView> _connectionViews = new();
-        private readonly ViewPool<ConnectionView, ConnectionModel> _connectionPool;
 
-        private List<ConnectorView> _allConnectors;
+        private readonly Dictionary<ConnectorModel, ConnectorView> _connectorViews = new();
+
+        private List<ConnectorView> _allConnectorViews;
 
         public ConnectionController(Transform connectionsParent, ConnectionView tempConnectionLine,
-            ViewPool<ConnectionView, ConnectionModel> connectionPool)
+            ViewPool<ConnectionView> connectionPool)
         {
             _connectionsParent = connectionsParent;
             _tempConnectionLine = tempConnectionLine;
             _connectionPool = connectionPool;
         }
 
-        public void Initialize(List<ConnectorView> allConnectors)
+        private readonly ViewPool<ConnectionView> _connectionPool;
+
+        public void Initialize(List<ConnectorView> allConnectorViews,
+            Dictionary<ConnectorModel, ConnectorView> connectorModelToView)
         {
-            _allConnectors = allConnectors;
+            _allConnectorViews = allConnectorViews;
+            _connectorViews.Clear();
+            foreach (var kvp in connectorModelToView)
+            {
+                _connectorViews[kvp.Key] = kvp.Value;
+            }
+
             ClearTempLine();
         }
 
@@ -130,14 +143,20 @@ namespace Features.Connection
 
         private void HighlightAvailableConnectors(bool highlight, ConnectorModel excludeConnector = null)
         {
-            foreach (var connector in _allConnectors)
+            foreach (var connectorView in _allConnectorViews)
             {
-                if (connector == null) continue;
+                if (connectorView == null) continue;
 
-                var canHighlight = highlight && connector.Model != excludeConnector &&
-                                   IsValidConnection(excludeConnector, connector.Model);
-                connector.SetHighlight(canHighlight);
+                var connectorModel = GetModelByView(connectorView);
+                var canHighlight = highlight && connectorModel != excludeConnector &&
+                                   IsValidConnection(excludeConnector, connectorModel);
+                connectorView.SetHighlight(canHighlight);
             }
+        }
+
+        public ConnectorModel GetModelByView(ConnectorView view)
+        {
+            return (from kvp in _connectorViews where kvp.Value == view select kvp.Key).FirstOrDefault();
         }
 
         private bool IsValidConnection(ConnectorModel from, ConnectorModel to)
@@ -154,22 +173,29 @@ namespace Features.Connection
                 return;
 
             var connectionModel = new ConnectionModel(from, to);
-
-            var connectionView = _connectionPool.Get(connectionModel);
+            var connectionView = _connectionPool.Get();
             connectionView.transform.SetParent(_connectionsParent, false);
-            connectionView.SetModel(connectionModel);
 
-            _connectionViews.Add(connectionModel, connectionView);
+            _connectionViews[connectionModel] = connectionView;
             _existingConnections.Add(pair);
 
             from.Connections.Add(connectionModel);
             to.Connections.Add(connectionModel);
-        }
 
+            from.OnPositionChanged.Subscribe(pos => connectionView.UpdateFromPosition(pos));
+            to.OnPositionChanged.Subscribe(pos => connectionView.UpdateToPosition(pos));
+
+            connectionView.UpdateFromPosition(from.GetWorldPosition());
+            connectionView.UpdateToPosition(to.GetWorldPosition());
+        }
 
         private void RemoveConnection(ConnectionView connectionView)
         {
-            var model = connectionView.Model;
+            var model = (from kvp in _connectionViews where kvp.Value == connectionView select kvp.Key)
+                .FirstOrDefault();
+
+            if (model == null) return;
+
             var pair = new ConnectorPair(model.From, model.To);
 
             model.From.Connections.Remove(model);
@@ -182,7 +208,21 @@ namespace Features.Connection
 
         public void RemoveConnectorsOfPawn(PawnModel pawnModel)
         {
-            _allConnectors.RemoveAll(connector => connector != null && connector.Model.PawnModel == pawnModel);
+            var connectorsToRemove = 
+                _connectorViews.Keys
+                .Where(connectorModel => connectorModel.PawnModel == pawnModel)
+                .ToList();
+
+            foreach (var connector in connectorsToRemove)
+            {
+                var relatedConnections = new List<ConnectionModel>(connector.Connections);
+                foreach (var connection in relatedConnections)
+                {
+                    RemoveConnectionByModel(connection);
+                }
+
+                _connectorViews.Remove(connector);
+            }
         }
 
         public void RemoveConnectionByModel(ConnectionModel model)

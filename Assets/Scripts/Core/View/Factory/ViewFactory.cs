@@ -3,9 +3,7 @@ using UnityEngine;
 
 namespace Core.View.Factory
 {
-    public class ViewFactory<TView, TModel> : IViewFactory<TView, TModel>
-        where TView : BaseView<TModel>
-        where TModel : class
+    public class ViewFactory<TView> : IViewFactory<TView> where TView : BaseView
     {
         private readonly TView _prefab;
         private readonly Transform _parent;
@@ -18,11 +16,10 @@ namespace Core.View.Factory
             _settings = settings;
         }
 
-        public TView Create(TModel model, CrazyPawnSettings settings = null)
+        public TView Create(CrazyPawnSettings settings = null)
         {
             var instance = Object.Instantiate(_prefab.gameObject, _parent).GetComponent<TView>();
             instance.InitializeSettings(settings ?? _settings);
-            instance.SetModel(model);
             return instance;
         }
     }

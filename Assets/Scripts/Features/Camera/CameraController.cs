@@ -32,7 +32,8 @@ namespace Features.Camera
             var right = _camera.transform.right;
             var forward = Vector3.Cross(right, Vector3.up);
 
-            var move = (-right * mouseDelta.x + -forward * mouseDelta.y) * _settings.dragSpeed * _settings.dragSensitivity * Time.deltaTime;
+            var move = (-right * mouseDelta.x + -forward * mouseDelta.y) * _settings.dragSpeed *
+                       _settings.dragSensitivity * Time.deltaTime;
 
             var newPosition = _camera.transform.position + move;
             newPosition.y = _camera.transform.position.y;
@@ -62,7 +63,8 @@ namespace Features.Camera
 
             var distance = Vector3.Distance(_camera.transform.position, hitPoint);
 
-            var newDistance = Mathf.Clamp(distance - scrollDelta * _settings.zoomSpeed, _settings.minZoom, _settings.maxZoom);
+            var newDistance = Mathf.Clamp(distance - scrollDelta * _settings.zoomSpeed, _settings.minZoom,
+                _settings.maxZoom);
 
             _camera.transform.position = hitPoint + direction * newDistance;
         }

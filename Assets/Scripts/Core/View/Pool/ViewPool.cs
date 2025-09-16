@@ -5,17 +5,15 @@ using UnityEngine.Pool;
 
 namespace Core.View.Pool
 {
-    public class ViewPool<TView, TModel>
-        where TView : BaseView<TModel>
-        where TModel : class
+    public class ViewPool<TView> where TView : BaseView
     {
-        private readonly IViewFactory<TView, TModel> _factory;
+        private readonly IViewFactory<TView> _factory;
         private readonly CrazyPawnSettings _settings;
         private readonly ObjectPool<TView> _pool;
 
-        public ViewPool(IViewFactory<TView, TModel> factory, CrazyPawnSettings settings = null, int initialSize = 10)
+        public ViewPool(IViewFactory<TView> factory, CrazyPawnSettings settings = null, int initialSize = 10)
         {
-            _factory = factory;
+            _factory = factory ?? throw new ArgumentNullException(nameof(factory));
             _settings = settings;
 
             _pool = new ObjectPool<TView>(
@@ -30,11 +28,9 @@ namespace Core.View.Pool
             Prewarm(initialSize);
         }
 
-        public TView Get(TModel model)
+        public TView Get()
         {
-            var view = _pool.Get();
-            view.SetModel(model);
-            return view;
+            return _pool.Get();
         }
 
         public void Return(TView view)
@@ -45,7 +41,7 @@ namespace Core.View.Pool
 
         private TView CreateView()
         {
-            var view = _factory.Create(null, _settings);
+            var view = _factory.Create(_settings);
             view.gameObject.SetActive(false);
             return view;
         }
@@ -57,7 +53,6 @@ namespace Core.View.Pool
 
         private void DeactivateView(TView view)
         {
-            view.SetModel(null);
             view.gameObject.SetActive(false);
         }
 

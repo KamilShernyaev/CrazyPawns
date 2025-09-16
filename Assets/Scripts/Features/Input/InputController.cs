@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
+using Core.Configs;
 using Features.Camera;
 using Features.Connection;
 using Features.Input.Features.Input;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using VContainer;
 using VContainer.Unity;
 
@@ -14,35 +14,36 @@ namespace Features.Input
     {
         private readonly CameraController _cameraController;
         private readonly List<IInputHandler> _inputHandlers = new();
-
         private IInputHandler _activeHandler;
         private float _pointerDownTime;
         private bool _isHolding;
-        private const float HoldThreshold = 0.1f;
+        private Vector3 _pointerDownPosition;
+        private readonly InputSettings _inputSettings;
 
         [Inject]
         public InputController(UnityEngine.Camera mainCamera, ConnectionController connectionController,
-            LayerMask connectorLayerMask,
-            LayerMask pawnLayerMask,
+            InputSettings inputSettings,
             CameraController cameraController)
         {
             _cameraController = cameraController;
-
-            _inputHandlers.Add(new ConnectorInputHandler(mainCamera, connectorLayerMask, connectionController));
-            _inputHandlers.Add(new PawnInputHandler(mainCamera, pawnLayerMask));
+            _inputSettings = inputSettings;
+            _inputHandlers.Add(new ConnectorInputHandler(mainCamera, inputSettings.connectorLayerMask,
+                connectionController));
+            _inputHandlers.Add(new PawnInputHandler(mainCamera, inputSettings.pawnLayerMask));
         }
 
         public void Tick()
         {
             if (UnityEngine.Input.GetMouseButtonDown(0))
             {
-                OnPointerDown(UnityEngine.Input.mousePosition);
+                _pointerDownPosition = UnityEngine.Input.mousePosition;
+                OnPointerDown(_pointerDownPosition);
             }
             else if (UnityEngine.Input.GetMouseButton(0))
             {
                 switch (_isHolding)
                 {
-                    case false when Time.time - _pointerDownTime >= HoldThreshold:
+                    case false when Time.time - _pointerDownTime >= _inputSettings.holdThreshold:
                     {
                         if (_activeHandler != null)
                         {
@@ -66,7 +67,35 @@ namespace Features.Input
             }
             else if (UnityEngine.Input.GetMouseButtonUp(0))
             {
-                OnPointerUp(UnityEngine.Input.mousePosition);
+                var pointerUpPosition = UnityEngine.Input.mousePosition;
+                var distance = Vector3.Distance(pointerUpPosition, _pointerDownPosition);
+
+                if (!_isHolding && distance <= _inputSettings.maxClickDistance)
+                {
+                    if (_activeHandler is ConnectorInputHandler connectorHandler)
+                    {
+                        connectorHandler.OnClick(pointerUpPosition);
+                    }
+                    else if (_activeHandler != null)
+                    {
+                        _activeHandler.OnPointerUp(pointerUpPosition);
+                    }
+                    else
+                    {
+                        _cameraController.EndDrag();
+                    }
+                }
+                else
+                {
+                    if (_activeHandler != null)
+                        _activeHandler.OnPointerUp(pointerUpPosition);
+                    else
+                        _cameraController.EndDrag();
+                }
+
+                _activeHandler?.Reset();
+                _activeHandler = null;
+                _isHolding = false;
             }
 
             var scrollDelta = UnityEngine.Input.mouseScrollDelta.y;
@@ -74,6 +103,7 @@ namespace Features.Input
             {
                 _cameraController.Zoom(scrollDelta, UnityEngine.Input.mousePosition);
             }
+
         }
 
         private void OnPointerDown(Vector3 screenPosition)
@@ -94,43 +124,10 @@ namespace Features.Input
             _cameraController.BeginDrag(screenPosition);
         }
 
-        private void OnPointerUp(Vector3 screenPosition)
-        {
-            if (!_isHolding)
-            {
-                if (_activeHandler is ConnectorInputHandler connectorHandler)
-                {
-                    connectorHandler.OnClick(screenPosition);
-                }
-                else if (_activeHandler != null)
-                {
-                    _activeHandler.OnPointerUp(screenPosition);
-                }
-                else
-                {
-                    _cameraController.EndDrag();
-                }
-            }
-            else
-            {
-                if (_activeHandler != null)
-                {
-                    _activeHandler.OnPointerUp(screenPosition);
-                }
-                else
-                {
-                    _cameraController.EndDrag();
-                }
-            }
-
-            _activeHandler?.Reset();
-            _activeHandler = null;
-            _isHolding = false;
-        }
-
         private bool IsPointerOutsideBoard()
         {
-            return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            return UnityEngine.EventSystems.EventSystem.current != null &&
+                   UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
         }
     }
 }

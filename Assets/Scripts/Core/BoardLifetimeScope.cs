@@ -1,11 +1,9 @@
-using System.Collections.Generic;
 using Core.Configs;
 using Core.View.Factory;
 using Core.View.Pool;
 using Features.Board;
 using Features.Camera;
 using Features.Connection;
-using Features.Connector;
 using Features.Input;
 using Features.Pawn;
 using UnityEngine;
@@ -27,13 +25,7 @@ namespace Core
 
         [Header("Settings")] [SerializeField] private CrazyPawnSettings settings;
         [SerializeField] private CameraSettings cameraSettings;
-
-        [Header("Layer Masks")] [SerializeField]
-        private LayerMask connectorLayerMask;
-
-        [SerializeField] private LayerMask pawnLayerMask;
-
-        private readonly List<PawnView> _allPawns = new();
+        [SerializeField] private InputSettings inputSettings;
 
         protected override void Configure(IContainerBuilder builder)
         {
@@ -48,25 +40,22 @@ namespace Core
         {
             builder.RegisterInstance(settings);
             builder.RegisterInstance(cameraSettings);
+            builder.RegisterInstance(inputSettings);
         }
 
         private void RegisterFactoriesAndPools(IContainerBuilder builder)
         {
-            builder.RegisterInstance(new ViewFactory<PawnView, PawnModel>(pawnViewPrefab, pawnsParent, settings))
-                .As<IViewFactory<PawnView, PawnModel>>();
+            builder.RegisterInstance(new ViewFactory<PawnView>(pawnViewPrefab, pawnsParent, settings))
+                .AsImplementedInterfaces();
 
-            builder.Register<ViewPool<PawnView, PawnModel>>(Lifetime.Singleton)
-                .WithParameter(typeof(IViewFactory<PawnView, PawnModel>),
-                    container => container.Resolve<IViewFactory<PawnView, PawnModel>>())
+            builder.Register<ViewPool<PawnView>>(Lifetime.Singleton)
                 .WithParameter(settings)
                 .WithParameter(settings.InitialPawnCount);
 
-            builder.RegisterInstance(new ViewFactory<ConnectionView, ConnectionModel>(connectionViewPrefab, connectionsParent, settings))
-                .As<IViewFactory<ConnectionView, ConnectionModel>>();
+            builder.RegisterInstance(new ViewFactory<ConnectionView>(connectionViewPrefab, connectionsParent, settings))
+                .AsImplementedInterfaces();
 
-            builder.Register<ViewPool<ConnectionView, ConnectionModel>>(Lifetime.Singleton)
-                .WithParameter(typeof(IViewFactory<ConnectionView, ConnectionModel>),
-                    container => container.Resolve<IViewFactory<ConnectionView, ConnectionModel>>())
+            builder.Register<ViewPool<ConnectionView>>(Lifetime.Singleton)
                 .WithParameter(settings)
                 .WithParameter(10);
         }
@@ -78,7 +67,7 @@ namespace Core
 
             var tempConnectionLine = Instantiate(connectionViewPrefab.gameObject, connectionsParent)
                 .GetComponent<ConnectionView>();
-            tempConnectionLine.SetModel(null);
+            
             builder.RegisterInstance(tempConnectionLine);
 
             builder.Register<BoardModel>(Lifetime.Singleton)
@@ -86,18 +75,13 @@ namespace Core
 
             builder.Register<ConnectionController>(Lifetime.Singleton)
                 .WithParameter(connectionsParent)
-                .WithParameter(tempConnectionLine)
-                .WithParameter(container => container.Resolve<ViewPool<ConnectionView, ConnectionModel>>());
+                .WithParameter(tempConnectionLine);
         }
 
         private void RegisterInput(IContainerBuilder builder)
         {
             builder.RegisterEntryPoint<InputController>()
-                .WithParameter(mainCamera)
-                .WithParameter(container => container.Resolve<ConnectionController>())
-                .WithParameter("connectorLayerMask", connectorLayerMask)
-                .WithParameter("pawnLayerMask", pawnLayerMask)
-                .WithParameter(container => container.Resolve<CameraController>());
+                .WithParameter(mainCamera);
         }
 
         private void RegisterBoardInitializer(IContainerBuilder builder)
@@ -105,10 +89,7 @@ namespace Core
             builder.Register<BoardInitializer>(Lifetime.Singleton)
                 .WithParameter(boardView)
                 .WithParameter(pawnsParent)
-                .WithParameter(settings)
-                .WithParameter(container => container.Resolve<ViewPool<PawnView, PawnModel>>())
-                .WithParameter(container => container.Resolve<ConnectionController>())
-                .WithParameter(container => container.Resolve<BoardModel>());
+                .WithParameter(settings);
 
             builder.RegisterBuildCallback(container =>
             {
